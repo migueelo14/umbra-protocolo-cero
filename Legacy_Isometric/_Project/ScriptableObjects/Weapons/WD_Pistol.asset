@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09f0f3f0d0545aa4aa8fdc472eb884bd, type: 3}
+  m_Name: WD_Pistol
+  m_EditorClassIdentifier: Umbra.Runtime::Umbra.Combat.Weapons.WeaponDefinition
+  displayName: Pistola
+  fireMode: 0
+  damage: 25
+  roundsPerMinute: 300
+  range: 40
+  spreadDegrees: 0.6
+  hitMask:
+    serializedVersion: 2
+    m_Bits: 832
+  inputBufferTime: 0.12
+  magazineSize: 12
+  reloadTime: 1.1
+  autoReloadOnEmpty: 1
+  knockback: 0.35
+  cameraShakePerShot: 0.12
+  shotClip: {fileID: 8300000, guid: c31ebf515841757459b16e6e6345f1f0, type: 3}
+  dryFireClip: {fileID: 8300000, guid: 03600103f7267164b9a7868fd8a533db, type: 3}
+  reloadStartClip: {fileID: 8300000, guid: 29e2759ae289d2240ba1bf98df6da98a, type: 3}
+  reloadEndClip: {fileID: 8300000, guid: 16f5d76a77bdc8a4db1bd735dcb3954c, type: 3}
+  impactEnvironmentClip: {fileID: 8300000, guid: 5ded9fa60d253834ca85b888578259e7, type: 3}
+  impactFleshClip: {fileID: 8300000, guid: 746aa48f8fa6b28499a4865e874b1663, type: 3}
