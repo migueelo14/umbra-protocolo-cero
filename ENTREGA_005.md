@@ -82,12 +82,16 @@ Cumplir los criterios de la rúbrica 005_PMYDM_Shooter (PDF adaptado) **mantenie
 - [x] Boss derrotado → Victory; muerte → Game Over; el reinicio funciona.
 - [x] Música en cada pantalla y todos los SFX del GDD (test: ningún AudioClip de los prefabs sin asignar).
 - [x] APK horizontal con icono y nombre propios y controles táctiles.
-- [ ] **Partida completa desde el icono en Android Emulator.** No está probada: el emulador no está instalado (ver F).
+- [~] **Partida completa desde el icono en Android Emulator.** Se instala y abre desde el icono, pero en el PC de clase se cuelga al iniciar los gráficos (ver F).
 - [ ] **Vídeo de 6 minutos como máximo y nombres exactos.** Lo hace el autor (ver F).
 
 ## F. Limitaciones y pendientes
 - **Vista isométrica frente a la rúbrica:** riesgo en el criterio 2 (10 %), asumido por el autor.
-- **Android Emulator:** no está instalado. El SDK, el NDK y el JDK de Unity sí están, así que el APK se genera, pero la prueba en el emulador está pendiente. Instalarlo supone una descarga de varios GB que debe ir a D:.
+- **Android Emulator (PC de clase, 03/12):** instalado en `D:\AndroidSDK` (emulador 37.3, imagen Android 14 x86_64, AVD `UMBRA_Test`, driver AEHD).
+  - **Funciona:** el APK se instala, aparece con su icono y nombre, y arranca en horizontal.
+  - **Falla:** se queda colgado al iniciar los gráficos. La GPU de ese PC (Intel HD 4600) no tiene Vulkan y el emulador solo ofrece GLES 3.0.
+  - **Siguiente paso:** probarlo en un PC con GPU moderna o en un móvil Android real (ARM64) desde el icono.
+  - Si sigue colgándose con GLES 3.0, añadir OpenGLES3 como API gráfica y comprobar `openGLRequireES31`.
 - **Solo ARM64:** Unity 6000.6 ya no admite x86-64 en Android. Las imágenes x86-64 del emulador con Android 11 o superior traducen apps ARM64. Si el emulador de clase no lo hace, usa una imagen ARM64.
 - **Nombres de entrega:** renombra los archivos a `005_PMYDM_Apellido1_Apellido2_Nombre.apk` y `.mp4` con tus datos reales, sin tildes, sin ñ y sin espacios.
 - **Assets:** todo está generado por código (sin licencias de terceros salvo la fuente, con licencia OFL). Se pueden sustituir por modelos de Quaternius o Kenney registrándolos en `ASSET_REGISTER.csv`.
