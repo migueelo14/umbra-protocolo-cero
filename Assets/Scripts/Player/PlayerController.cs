@@ -26,6 +26,13 @@ namespace Umbra
         [Tooltip("Marcador del suelo bajo el ratón (opcional).")]
         [SerializeField] private Transform aimCursor;
 
+        [Header("Salto (Espacio / botón SALTAR)")]
+        [Tooltip("Altura máxima del salto (solo se eleva el modelo; el Rigidbody sigue en el suelo).")]
+        [SerializeField] private float jumpHeight = 1.3f;
+        [SerializeField] private float jumpTime = 0.55f;
+        [SerializeField] private float jumpCooldown = 0.15f;
+        [SerializeField] private AudioClip jumpSfx;
+
         [Header("Ayuda de apuntado (táctil)")]
         [SerializeField] private float aimAssistRange = 10f;
         [SerializeField] private float aimAssistAngle = 70f;
@@ -33,11 +40,23 @@ namespace Umbra
         private Rigidbody rb;
         private Vector3 moveDirection;
         private Vector3 knockback;
+        private bool jumping;
+        private float jumpStart, nextJumpAt;
+        private Vector3 visualRest;
+
+        /// <summary>En el aire: las balas enemigas le pasan por debajo.</summary>
+        public bool IsAirborne => jumping;
 
         /// <summary>Dirección hacia la que mira y dispara (XZ, normalizada).</summary>
         public Vector3 Facing { get; private set; }
         public Vector3 MoveDirection => moveDirection;
-        public bool UsingMouseAim => aimWithMouse && Mouse.current != null && !Application.isMobilePlatform;
+        public bool UsingMouseAim => AimOverride == null && AimPoint == null && aimWithMouse && Mouse.current != null && !Application.isMobilePlatform;
+
+        /// <summary>Dirección de mirada impuesta por código (modo demo). Null = ratón o movimiento.</summary>
+        public Vector3? AimOverride { get; set; }
+
+        /// <summary>Punto del suelo al que apuntar, con la mira visible, como el ratón (modo demo).</summary>
+        public Vector3? AimPoint { get; set; }
 
         private void Awake()
         {
@@ -64,9 +83,26 @@ namespace Umbra
             }
 
             moveDirection = CameraFollow.ScreenToWorldDirection(ReadMoveInput(), cameraTransform);
+            UpdateJump();
 
             bool mouseAim = UsingMouseAim && TryAimAtMouse();
-            if (!mouseAim && moveDirection.sqrMagnitude > 0.01f) Facing = moveDirection.normalized;
+            if (AimPoint.HasValue)
+            {
+                // Apuntado a un punto del suelo (como el ratón), con la mira visible.
+                Vector3 p = AimPoint.Value;
+                Vector3 to = p - transform.position;
+                to.y = 0f;
+                if (to.sqrMagnitude > 0.04f) Facing = to.normalized;
+                if (aimCursor != null) aimCursor.position = new Vector3(p.x, 0.03f, p.z);
+                mouseAim = true;
+            }
+            else if (AimOverride.HasValue)
+            {
+                Vector3 a = AimOverride.Value;
+                a.y = 0f;
+                if (a.sqrMagnitude > 0.001f) Facing = a.normalized;
+            }
+            else if (!mouseAim && moveDirection.sqrMagnitude > 0.01f) Facing = moveDirection.normalized;
             if (aimCursor != null) aimCursor.gameObject.SetActive(mouseAim);
 
             if (visual != null)
@@ -79,6 +115,44 @@ namespace Umbra
             velocity.y = 0f;
             rb.linearVelocity = velocity;
             knockback = Vector3.MoveTowards(knockback, Vector3.zero, 40f * Time.fixedDeltaTime);
+        }
+
+        /// <summary>
+        /// Salto corto: Espacio en PC o el botón SALTAR en Android. Sube el modelo con una
+        /// parábola (el Rigidbody tiene la Y congelada) y mientras está en el aire esquiva las balas.
+        /// </summary>
+        private void UpdateJump()
+        {
+            var kb = Keyboard.current;
+            bool pressed = (kb != null && kb.spaceKey.wasPressedThisFrame) | MobileInput.ConsumePress(TouchAction.Jump);
+            if (pressed && !jumping && Time.time >= nextJumpAt) StartJump();
+            if (!jumping || visual == null) return;
+
+            float k = (Time.time - jumpStart) / jumpTime;
+            if (k >= 1f)
+            {
+                jumping = false;
+                nextJumpAt = Time.time + jumpCooldown;
+                visual.localPosition = visualRest;
+                return;
+            }
+            visual.localPosition = visualRest + Vector3.up * (4f * jumpHeight * k * (1f - k));
+        }
+
+        private void OnDisable()
+        {
+            // Si muere en pleno salto, el modelo vuelve al suelo.
+            if (jumping && visual != null) visual.localPosition = visualRest;
+            jumping = false;
+        }
+
+        public void StartJump()
+        {
+            if (jumping) return;
+            jumping = true;
+            jumpStart = Time.time;
+            if (visual != null) visualRest = new Vector3(visual.localPosition.x, 0f, visual.localPosition.z);
+            AudioManager.PlaySfx(jumpSfx, 0.8f);
         }
 
         /// <summary>Teclado (WASD / flechas) + joystick táctil, en coordenadas de pantalla.</summary>

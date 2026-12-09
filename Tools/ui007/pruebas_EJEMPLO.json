@@ -1,0 +1,114 @@
+{
+  "ejemplo": true,
+  "fecha": "(EJEMPLO)",
+  "personas": [
+    {
+      "id": "P1",
+      "perfil": "ejemplo",
+      "tareas": [
+        {
+          "ok": "sí",
+          "tiempo": "5",
+          "nota": "(ejemplo) Pulsa JUGAR sin dudar"
+        },
+        {
+          "ok": "con ayuda",
+          "tiempo": "40",
+          "nota": "(ejemplo) No sabe qué tecla pausa"
+        },
+        {
+          "ok": "sí",
+          "tiempo": "25",
+          "nota": "(ejemplo) Busca un aviso de guardado"
+        }
+      ],
+      "lo_que_mas_costo": "(ejemplo) Encontrar la pausa",
+      "sus": [
+        4,
+        2,
+        4,
+        2,
+        4,
+        1,
+        4,
+        2,
+        4,
+        2
+      ]
+    },
+    {
+      "id": "P2",
+      "perfil": "ejemplo",
+      "tareas": [
+        {
+          "ok": "sí",
+          "tiempo": "4",
+          "nota": "(ejemplo) Nada"
+        },
+        {
+          "ok": "sí",
+          "tiempo": "20",
+          "nota": "(ejemplo) Usa el botón II"
+        },
+        {
+          "ok": "con ayuda",
+          "tiempo": "45",
+          "nota": "(ejemplo) No ve que se guarda"
+        }
+      ],
+      "lo_que_mas_costo": "(ejemplo) Comprobar el guardado",
+      "sus": [
+        3,
+        2,
+        4,
+        2,
+        4,
+        2,
+        4,
+        2,
+        3,
+        2
+      ]
+    },
+    {
+      "id": "P3",
+      "perfil": "ejemplo",
+      "tareas": [
+        {
+          "ok": "sí",
+          "tiempo": "6",
+          "nota": "(ejemplo) Nada"
+        },
+        {
+          "ok": "con ayuda",
+          "tiempo": "35",
+          "nota": "(ejemplo) Prueba P antes que Esc"
+        },
+        {
+          "ok": "sí",
+          "tiempo": "30",
+          "nota": "(ejemplo) Nada"
+        }
+      ],
+      "lo_que_mas_costo": "(ejemplo) La tecla de pausa",
+      "sus": [
+        4,
+        1,
+        5,
+        2,
+        4,
+        2,
+        5,
+        1,
+        4,
+        2
+      ]
+    }
+  ],
+  "problemas": [
+    "(ejemplo) No se sabe qué tecla pausa",
+    "(ejemplo) Opciones no confirma el guardado",
+    "(ejemplo) Faltan los controles al empezar"
+  ],
+  "foto": ""
+}

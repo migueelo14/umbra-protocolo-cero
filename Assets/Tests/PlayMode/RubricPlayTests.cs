@@ -389,7 +389,7 @@ namespace Umbra.Tests
 
             var trigger = Object.FindAnyObjectByType<BossArenaTrigger>();
             Teleport(Player, new Vector3(trigger.transform.position.x, 0f, trigger.transform.position.z));
-            yield return WaitUntil(() => boss.IsActive, 2f, "activación del Boss");
+            yield return WaitUntil(() => boss.IsActive, 8f, "activación del Boss (tras la cinemática)");
             yield return null;
             Assert.IsFalse(spawner.IsSpawning, "Se detienen los spawns normales");
             Assert.IsNotNull(ActiveByName("Compuerta"), "La compuerta se cierra");
@@ -420,7 +420,7 @@ namespace Umbra.Tests
             var trigger = Object.FindAnyObjectByType<BossArenaTrigger>();
             Teleport(Player, new Vector3(trigger.transform.position.x, 0f, trigger.transform.position.z));
             var h = Player;
-            yield return WaitUntil(() => boss.IsActive, 2f, "activación del Boss");
+            yield return WaitUntil(() => boss.IsActive, 8f, "activación del Boss (tras la cinemática)");
             // El Player se cura cada frame para que la prueba no acabe en Game Over.
             yield return WaitUntil(() => { h.Heal(100); return ProjectilePool.ActiveCount >= 5; }, 3f, "abanico de balas");
             yield return WaitUntil(() => { h.Heal(100); return boss.State == BossController.BossState.Telegraph; }, 6f, "aviso de embestida");

@@ -3,6 +3,7 @@
     "rootNamespace": "Umbra.EditorTools",
     "references": [
         "Umbra.Runtime",
+        "UmbraUI",
         "Unity.InputSystem",
         "Unity.AI.Navigation",
         "Unity.AI.Navigation.Editor",

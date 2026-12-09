@@ -101,6 +101,7 @@ GameObject:
   - component: {fileID: 8200307327594253015}
   - component: {fileID: 7875636286053490382}
   - component: {fileID: 3563427316671229384}
+  - component: {fileID: 4023102978344412543}
   - component: {fileID: 8353857058595876710}
   - component: {fileID: 6778267998622300723}
   - component: {fileID: 9172049879063932500}
@@ -179,6 +180,21 @@ CapsuleCollider:
   m_Height: 1.8
   m_Direction: 1
   m_Center: {x: 0, y: 0.95, z: 0}
+--- !u!114 &4023102978344412543
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4232589368247002005}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f71121dd8233f2b4da057fefdcf487bc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Umbra.Runtime::Umbra.VeteranVisor
+  visor: {fileID: 542826603939937133}
+  color: {r: 1, g: 0.75, b: 0.2, a: 1}
+  emission: 1.3
 --- !u!114 &8353857058595876710
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -215,6 +231,10 @@ MonoBehaviour:
   turnSpeed: 900
   aimWithMouse: 1
   aimCursor: {fileID: 9138080720355954349}
+  jumpHeight: 1.3
+  jumpTime: 0.55
+  jumpCooldown: 0.15
+  jumpSfx: {fileID: 8300000, guid: 6173430e181008d499bf16982ce6b114, type: 3}
   aimAssistRange: 10
   aimAssistAngle: 70
 --- !u!114 &9172049879063932500

@@ -1,0 +1,17 @@
+BOTÓN UMBRA (prefab de UMBRA: Protocolo Cero) · Miguel Redondo Orillan
+
+Qué trae
+- BotonUmbra.prefab: botón principal (rojo #8C140F, texto blanco Liberation Sans Bold 44, 560 × 96 px).
+  Estados Normal, Highlighted (33 % más claro), Pressed (30 % más oscuro), Selected (marco blanco de 4 px
+  y un 5 % más grande) y Disabled (45 % de opacidad). Suena al pulsarlo.
+- BotonUmbra_Secundario.prefab: variante gris grafito (#1F242B) con el texto a 40.
+- Scripts: BotonSonido (clic) y FocusFrame (marco de foco). Ensamblado UmbraUI.
+- Dependencias que vienen con el paquete: fuente UMBRA_Font SDF (Liberation Sans, licencia OFL),
+  imagen UI_Panel.png (esquinas redondeadas, 9-slice) y el sonido sfx_ui_click.wav.
+
+Cómo se usa
+1. Assets › Import Package › Custom Package… y elige el .unitypackage (Import con todo marcado).
+   Si Unity pide «Import TMP Essentials», acepta.
+2. Crea un Canvas (GameObject › UI › Canvas). Arrastra BotonUmbra desde Assets/UmbraUI al Canvas.
+3. Cambia el texto en el hijo «Texto» y en Button › On Click () añade lo que debe hacer.
+4. Para cambiar todos los botones a la vez, abre el prefab (doble clic) y cambia su color o su fuente.

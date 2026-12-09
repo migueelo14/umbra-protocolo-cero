@@ -34,6 +34,9 @@ namespace Umbra.EditorTools
         public const string PanelSprite = "Assets/UI/UI_Panel.png";
         public const string OctahedronMesh = "Assets/Models/Mesh_NucleoOctaedro.asset";
         public const string FontAsset = "Assets/Fonts/UMBRA_Font SDF.asset";
+        /// <summary>Roboto Mono Bold (Apache 2.0): cifras del HUD y de los récords, todas del mismo ancho.</summary>
+        public const string NumberFontFile = "Assets/Fonts/RobotoMono-Bold.ttf";
+        public const string NumberFontAsset = "Assets/Fonts/UMBRA_Numeros SDF.asset";
 
         // ================================================================ materiales
 
@@ -287,6 +290,33 @@ namespace Umbra.EditorTools
             return AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(FontAsset);
         }
 
+        /// <summary>Crea la fuente SDF estática de las cifras a partir de RobotoMono-Bold.ttf.</summary>
+        public static TMPro.TMP_FontAsset EnsureNumberFont()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(NumberFontAsset);
+            if (existing != null) return existing;
+            var ttf = AssetDatabase.LoadAssetAtPath<Font>(NumberFontFile);
+            if (ttf == null) throw new System.Exception("[UMBRA] Falta " + NumberFontFile);
+            var fa = TMPro.TMP_FontAsset.CreateFontAsset(ttf, 90, 9, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, 1024, 1024,
+                TMPro.AtlasPopulationMode.Dynamic, false);
+            fa.name = "UMBRA_Numeros SDF";
+            string chars = "";
+            for (char ch = ' '; ch <= '~'; ch++) chars += ch;
+            chars += "ÁÉÍÓÚÜÑáéíóúüñ¿¡·×«»%–—";
+            fa.TryAddCharacters(chars, out string missing);
+            if (!string.IsNullOrEmpty(missing)) Debug.LogWarning("[UMBRA] Roboto Mono sin: " + missing);
+            fa.atlasPopulationMode = TMPro.AtlasPopulationMode.Static;
+            AssetDatabase.CreateAsset(fa, NumberFontAsset);
+            fa.material.name = fa.name + " Material";
+            fa.atlasTexture.name = fa.name + " Atlas";
+            AssetDatabase.AddObjectToAsset(fa.material, fa);
+            AssetDatabase.AddObjectToAsset(fa.atlasTexture, fa);
+            EditorUtility.SetDirty(fa);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.ImportAsset(NumberFontAsset);
+            return AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>(NumberFontAsset);
+        }
+
         // ================================================================ VFX
 
         public static void BuildVfx(Mats m)
@@ -423,7 +453,8 @@ namespace Umbra.EditorTools
 
             var visual = Empty("Visual", root.transform, Vector3.zero);
             Prim(PrimitiveType.Capsule, "Cuerpo", visual, new Vector3(0f, 0.9f, 0f), new Vector3(0.7f, 0.9f, 0.7f), m.PlayerBody, GameLayers.Player);
-            Prim(PrimitiveType.Cube, "Visor", visual, new Vector3(0f, 1.45f, 0.28f), new Vector3(0.45f, 0.14f, 0.14f), m.PlayerVisor, GameLayers.Player);
+            var visorGo = Prim(PrimitiveType.Cube, "Visor", visual, new Vector3(0f, 1.45f, 0.28f), new Vector3(0.45f, 0.14f, 0.14f), m.PlayerVisor, GameLayers.Player);
+            Ref(root.AddComponent<VeteranVisor>(), "visor", visorGo.GetComponent<Renderer>());
             Prim(PrimitiveType.Cube, "Mochila", visual, new Vector3(0f, 1.05f, -0.32f), new Vector3(0.5f, 0.6f, 0.25f), m.PlayerGun, GameLayers.Player);
             Prim(PrimitiveType.Cube, "Pistola", visual, new Vector3(0.28f, 1.1f, 0.45f), new Vector3(0.12f, 0.16f, 0.6f), m.PlayerGun, GameLayers.Player);
             var muzzle = Empty("Muzzle", visual, new Vector3(0.28f, 1.1f, 0.8f));
@@ -438,6 +469,7 @@ namespace Umbra.EditorTools
             Ref(controller, "visual", visual);
             Ref(controller, "aimCursor", cursor.transform);
             Vec3(controller, "initialFacing", new Vector3(1f, 0f, 0f));
+            Ref(controller, "jumpSfx", Sfx("sfx_jump"));
 
             var weapon = root.AddComponent<PlayerWeapon>();
             Ref(weapon, "bulletPrefab", LoadPrefab<Projectile>(BulletPlayerPrefab));

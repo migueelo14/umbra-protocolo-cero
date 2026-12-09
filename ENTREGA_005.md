@@ -97,6 +97,20 @@ Cumplir los criterios de la rúbrica 005_PMYDM_Shooter (PDF adaptado) **mantenie
 - **Assets:** todo está generado por código (sin licencias de terceros salvo la fuente, con licencia OFL). Se pueden sustituir por modelos de Quaternius o Kenney registrándolos en `ASSET_REGISTER.csv`.
 - **Opciones de arranque solo para pruebas:** `-umbraScene Nivel2` y `-umbraBoss` (ver `DevLaunchOptions.cs`). No afectan a la partida normal.
 
+## Archivos que se entregan
+1. **Vídeo MP4 de 6:00 como máximo:** `005_PMYDM_Apellido1_Apellido2_Nombre.mp4`.
+   - Es el mismo vídeo para las dos asignaturas.
+   - Los 4 primeros minutos son de PMDM (005) y los 2 últimos de DDI (tarea 007_DDI_UI_Shooter).
+2. **APK, o un enlace para descargarlo:** `005_PMYDM_Apellido1_Apellido2_Nombre.apk`.
+   - El repo de GitHub es privado, así que un enlace a él no le sirve al profesor.
+   - Sube el APK a Drive o OneDrive con un enlace público, o entrega el archivo directamente.
+
+Para generar los dos con el nombre exacto (quita tildes, ñ y espacios y comprueba la duración del vídeo):
+```powershell
+powershell -ExecutionPolicy Bypass -File Tools\preparar_entrega.ps1 -Apellido1 TuApellido1 -Apellido2 TuApellido2 -Nombre TuNombre -Video "C:\ruta\grabacion.mp4"
+```
+El script crea la carpeta `Entrega\` con los dos archivos. Esa carpeta no se sube a git.
+
 ## Guion sugerido para el vídeo (≤ 6:00)
 | Tiempo | Qué enseñar |
 |---|---|

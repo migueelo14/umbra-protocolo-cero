@@ -3,8 +3,11 @@
     "rootNamespace": "Umbra.Tests",
     "references": [
         "Umbra.Runtime",
+        "UmbraUI",
         "UnityEngine.TestRunner",
-        "UnityEditor.TestRunner"
+        "UnityEditor.TestRunner",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [
         "Editor"

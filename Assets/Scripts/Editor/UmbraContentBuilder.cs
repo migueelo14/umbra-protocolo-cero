@@ -45,10 +45,12 @@ namespace Umbra.EditorTools
             UmbraSetup.ConfigurePlayerSettings(icon);
             UmbraAssets.EnsureUiSprites();
             UmbraAssets.EnsureFont();
+            UmbraAssets.EnsureNumberFont();
             var mesh = UmbraAssets.EnsureOctahedron();
             var mats = new UmbraAssets.Mats();
             UmbraAssets.BuildVfx(mats);
             UmbraAssets.BuildPrefabs(mats, mesh);
+            UmbraScenes.BuildUiPrefabs();
             AssetDatabase.SaveAssets();
 
             UmbraScenes.BuildMenu();

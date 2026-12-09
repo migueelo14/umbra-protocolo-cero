@@ -6,7 +6,7 @@ LOG="$1"; TRIES="$2"; shift 3
 STALL=${UMBRA_STALL:-300}
 for ((t=1; t<=TRIES; t++)); do
   rm -f "$LOG"
-  "$UNITY" -batchmode -logFile "$LOG" "$@" &
+  "$UNITY" -batchmode -force-d3d11 -logFile "$LOG" "$@" &
   PID=$!
   last=$(date +%s); lastsize=-1; killed=0
   while kill -0 $PID 2>/dev/null; do

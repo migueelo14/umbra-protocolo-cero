@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Umbra
 {
-    public enum TouchAction { Fire, Reload }
+    public enum TouchAction { Fire, Reload, Jump }
 
     /// <summary>
     /// Estado de los controles táctiles (joystick y botones). Los escriben TouchJoystick y TouchButton
@@ -10,8 +10,8 @@ namespace Umbra
     /// </summary>
     public static class MobileInput
     {
-        private static readonly bool[] held = new bool[2];
-        private static readonly bool[] pressed = new bool[2];
+        private static readonly bool[] held = new bool[3];
+        private static readonly bool[] pressed = new bool[3];
 
         /// <summary>Dirección del joystick en pantalla (x derecha, y arriba), magnitud 0..1.</summary>
         public static Vector2 Move { get; set; }

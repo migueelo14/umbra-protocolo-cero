@@ -35,6 +35,8 @@ namespace Umbra
         /// <summary>(actual, máximo)</summary>
         public event Action<int, int> Damaged;
         public event Action<EnemyHealth> Died;
+        /// <summary>Cualquier enemigo (o el Boss) muere: lo usa GameController para los puntos.</summary>
+        public static event Action<EnemyHealth> AnyDied;
 
         private void Awake() => Current = maxHealth;
         private void OnEnable() { if (IsAlive && !Alive.Contains(this)) Alive.Add(this); }
@@ -72,6 +74,7 @@ namespace Umbra
             }
 
             Died?.Invoke(this);
+            AnyDied?.Invoke(this);
             if (destroyOnDeath) Destroy(gameObject);
         }
     }

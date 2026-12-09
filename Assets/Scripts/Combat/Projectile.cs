@@ -68,6 +68,8 @@ namespace Umbra
                 // Mismo bando: la bala lo atraviesa.
                 if (Team == Team.Enemy && target is EnemyHealth) return;
                 if (Team == Team.Player && target is PlayerHealth) return;
+                // El Player saltando: la bala le pasa por debajo.
+                if (Team == Team.Enemy && target is PlayerHealth jumper && jumper.IsAirborne) return;
                 if (target.IsAlive) target.TakeDamage(damage, transform.position - velocity.normalized);
             }
 

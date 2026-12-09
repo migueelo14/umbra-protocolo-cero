@@ -3,6 +3,7 @@
     "rootNamespace": "Umbra.Tests",
     "references": [
         "Umbra.Runtime",
+        "UmbraUI",
         "Unity.InputSystem",
         "Unity.InputSystem.TestFramework",
         "UnityEngine.TestRunner",

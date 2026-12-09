@@ -4,8 +4,9 @@ using UnityEngine.InputSystem;
 namespace Umbra
 {
     /// <summary>
-    /// Muestra los controles táctiles en Android (o si hay pantalla táctil) y los oculta
-    /// cuando la partida no está en juego (pausa, Game Over, Victory).
+    /// Muestra los controles táctiles según el ajuste «Mostrar botones táctiles» de Opciones
+    /// (por defecto: sí en Android o con pantalla táctil, no en PC) y los oculta cuando la
+    /// partida no está en juego (pausa, Game Over, Victory).
     /// </summary>
     public sealed class TouchControls : MonoBehaviour
     {
@@ -17,9 +18,14 @@ namespace Umbra
 
         private void Start()
         {
-            available = showOnDesktop || Application.isMobilePlatform || Touchscreen.current != null;
+            available = showOnDesktop || GameSettings.ShowTouchControls;
+            GameSettings.Changed += OnSettings;
             Refresh();
         }
+
+        private void OnDestroy() => GameSettings.Changed -= OnSettings;
+
+        private void OnSettings() => available = showOnDesktop || GameSettings.ShowTouchControls;
 
         private void Update() => Refresh();
 
@@ -32,7 +38,7 @@ namespace Umbra
         public void SetShowOnDesktop(bool value)
         {
             showOnDesktop = value;
-            available = showOnDesktop || Application.isMobilePlatform || Touchscreen.current != null;
+            available = showOnDesktop || GameSettings.ShowTouchControls;
         }
     }
 }

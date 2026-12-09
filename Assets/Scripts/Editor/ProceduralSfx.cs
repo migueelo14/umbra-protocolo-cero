@@ -37,6 +37,7 @@ namespace Umbra.EditorTools
             ("sfx_ui_start", UiStart),
             ("sfx_ui_pause", UiPause),
             ("sfx_ui_resume", UiResume),
+            ("sfx_jump", Jump),
             ("sfx_boss_roar", () => Growl(20, 1.4f, 75f, 42f, 0.9f)),
             ("sfx_boss_fan", BossFan),
             ("sfx_boss_charge_warn", BossChargeWarn),
@@ -286,6 +287,24 @@ namespace Umbra.EditorTools
                 s[i] = Mathf.Sin(2 * Mathf.PI * 1300f * t) * Mathf.Exp(-t * 90f);
             }
             return Normalize(s, 0.55f);
+        }
+
+        /// <summary>Salto: «fiu» que sube de tono más un soplo de aire.</summary>
+        private static float[] Jump()
+        {
+            var s = Buffer(0.28f);
+            var rng = new System.Random(31);
+            float phase = 0f;
+            for (int i = 0; i < s.Length; i++)
+            {
+                float t = i / (float)Rate;
+                float f = Mathf.Lerp(260f, 720f, Mathf.Sqrt(t / 0.28f));
+                phase += 2 * Mathf.PI * f / Rate;
+                float tone = Mathf.Sin(phase) * Mathf.Exp(-t * 9f);
+                float air = ((float)rng.NextDouble() * 2f - 1f) * 0.25f * Mathf.Sin(Mathf.PI * t / 0.28f);
+                s[i] = tone * 0.8f + air;
+            }
+            return Normalize(s, 0.5f);
         }
 
         private static float[] UiStart() => TwoTone(520f, 880f, 0.12f, 0.6f);

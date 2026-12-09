@@ -30,6 +30,8 @@ namespace Umbra
         public int Max => maxHealth;
         public int Current { get; private set; }
         public bool IsAlive => Current > 0;
+        /// <summary>Saltando: las balas enemigas no le dan (sí el contacto con los enemigos).</summary>
+        public bool IsAirborne => controller != null && controller.IsAirborne;
         public float Normalized => maxHealth > 0 ? (float)Current / maxHealth : 0f;
 
         /// <summary>(actual, máximo)</summary>

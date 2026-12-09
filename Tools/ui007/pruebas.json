@@ -1,0 +1,82 @@
+{
+  "_como": "Rellena una entrada por persona. ok: si / ayuda / no. tiempo en segundos. sus: las 10 respuestas del cuestionario (1 = totalmente en desacuerdo ... 5 = totalmente de acuerdo). foto: ruta a una foto o captura de una prueba (opcional). Después: python Tools/ui007/make_007.py",
+  "fecha": "",
+  "personas": [
+    {
+      "id": "Persona 1",
+      "perfil": "",
+      "tareas": [
+        {
+          "ok": "",
+          "tiempo": "",
+          "nota": ""
+        },
+        {
+          "ok": "",
+          "tiempo": "",
+          "nota": ""
+        },
+        {
+          "ok": "",
+          "tiempo": "",
+          "nota": ""
+        }
+      ],
+      "lo_que_mas_costo": "",
+      "sus": []
+    },
+    {
+      "id": "Persona 2",
+      "perfil": "",
+      "tareas": [
+        {
+          "ok": "",
+          "tiempo": "",
+          "nota": ""
+        },
+        {
+          "ok": "",
+          "tiempo": "",
+          "nota": ""
+        },
+        {
+          "ok": "",
+          "tiempo": "",
+          "nota": ""
+        }
+      ],
+      "lo_que_mas_costo": "",
+      "sus": []
+    },
+    {
+      "id": "Persona 3",
+      "perfil": "",
+      "tareas": [
+        {
+          "ok": "",
+          "tiempo": "",
+          "nota": ""
+        },
+        {
+          "ok": "",
+          "tiempo": "",
+          "nota": ""
+        },
+        {
+          "ok": "",
+          "tiempo": "",
+          "nota": ""
+        }
+      ],
+      "lo_que_mas_costo": "",
+      "sus": []
+    }
+  ],
+  "problemas": [
+    "",
+    "",
+    ""
+  ],
+  "foto": "",
+  "modo": "recorrido"
+}

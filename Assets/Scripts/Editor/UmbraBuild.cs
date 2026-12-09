@@ -38,6 +38,48 @@ namespace Umbra.EditorTools
             return s.result == BuildResult.Succeeded;
         }
 
+        public const string DiagApkPath = "Builds/Android/diag/UMBRA_diag.apk";
+
+        /// <summary>
+        /// APK de diagnóstico para emuladores con poca GPU: solo GLES3, sin render multihilo y build Development.
+        /// Restaura los ajustes del proyecto al terminar.
+        /// </summary>
+        public static void BuildAndroidDiagnosticFromCommandLine()
+        {
+            var target = UnityEditor.Build.NamedBuildTarget.Android;
+            var apis = PlayerSettings.GetGraphicsAPIs(BuildTarget.Android);
+            bool auto = PlayerSettings.GetUseDefaultGraphicsAPIs(BuildTarget.Android);
+            bool mt = PlayerSettings.GetMobileMTRendering(target);
+            bool ok = false;
+            try
+            {
+                PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+                PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3 });
+                PlayerSettings.SetMobileMTRendering(target, false);
+                var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+                EditorUserBuildSettings.buildAppBundle = false;
+                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = scenes,
+                    locationPathName = DiagApkPath,
+                    target = BuildTarget.Android,
+                    targetGroup = BuildTargetGroup.Android,
+                    options = BuildOptions.Development,
+                });
+                var s = report.summary;
+                Debug.Log($"[UMBRA] Build Android DIAG {s.result}: {s.outputPath} · {s.totalSize / (1024f * 1024f):F1} MB · errores {s.totalErrors}");
+                ok = s.result == BuildResult.Succeeded;
+            }
+            finally
+            {
+                PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, auto);
+                PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, apis);
+                PlayerSettings.SetMobileMTRendering(target, mt);
+                AssetDatabase.SaveAssets();
+            }
+            EditorApplication.Exit(ok ? 0 : 1);
+        }
+
         [MenuItem("UMBRA/Build/Windows x64")]
         public static void BuildWindowsMenu() => BuildWindows();
 

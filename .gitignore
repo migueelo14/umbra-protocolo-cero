@@ -48,3 +48,6 @@ crashlytics-buildid.txt
 
 # Temporales de las herramientas
 /.utmp/
+
+# Archivos finales de la entrega (APK y vídeo renombrados)
+/Entrega/

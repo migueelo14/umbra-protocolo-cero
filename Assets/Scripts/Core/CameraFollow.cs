@@ -38,6 +38,12 @@ namespace Umbra
         private float trauma;
 
         public Quaternion ViewRotation => Quaternion.Euler(pitch, yaw, 0f);
+
+        /// <summary>Punto al que mira la cámara en una cinemática (null = sigue al Player).</summary>
+        public Vector3? FocusOverride { get; set; }
+
+        /// <summary>Punto que seguiría la cámara ahora mismo (Player dentro de los límites).</summary>
+        public Vector3 TargetFocus => target != null ? Clamp(target.position) : focus;
         public Transform Target => target;
         public Camera Camera => cam != null ? cam : cam = GetComponent<Camera>();
 
@@ -69,13 +75,14 @@ namespace Umbra
         {
             if (target == null) return;
 
-            Vector3 desired = Clamp(target.position);
-            focus = Vector3.SmoothDamp(focus, desired, ref focusVelocity, smoothTime);
+            bool cinematic = FocusOverride.HasValue;
+            Vector3 desired = Clamp(cinematic ? FocusOverride.Value : target.position);
+            focus = Vector3.SmoothDamp(focus, desired, ref focusVelocity, cinematic ? 0.45f : smoothTime);
             ApplyPose(Vector3.zero);
 
-            // Garantía: el Player siempre a la vista.
+            // Garantía: el Player siempre a la vista (salvo en una cinemática).
             Vector3 vp = Camera.WorldToViewportPoint(target.position);
-            if (vp.x < safeMargin || vp.x > 1f - safeMargin || vp.y < safeMargin || vp.y > 1f - safeMargin)
+            if (!cinematic && (vp.x < safeMargin || vp.x > 1f - safeMargin || vp.y < safeMargin || vp.y > 1f - safeMargin))
             {
                 focus = target.position;
                 focusVelocity = Vector3.zero;

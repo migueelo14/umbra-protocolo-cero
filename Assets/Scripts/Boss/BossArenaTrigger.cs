@@ -16,6 +16,8 @@ namespace Umbra
         [SerializeField] private Vector2 cameraBoundsMin;
         [SerializeField] private Vector2 cameraBoundsMax;
         [SerializeField] private AudioClip gateSfx;
+        [Tooltip("Cinemática de presentación (opcional). Sin ella, el Boss despierta al momento.")]
+        [SerializeField] private BossIntro intro;
 
         private void Awake()
         {
@@ -31,7 +33,8 @@ namespace Umbra
             if (gate != null) gate.SetActive(true);
             AudioManager.PlaySfx(gateSfx);
             if (cameraFollow != null) cameraFollow.SetBounds(cameraBoundsMin, cameraBoundsMax);
-            if (boss != null) boss.Activate();
+            if (intro != null && boss != null) intro.Play(boss);
+            else if (boss != null) boss.Activate();
             gameObject.SetActive(false);
         }
     }

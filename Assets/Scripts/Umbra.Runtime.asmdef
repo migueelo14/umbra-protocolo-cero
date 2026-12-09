@@ -3,6 +3,7 @@
     "rootNamespace": "Umbra",
     "references": [
         "Unity.InputSystem",
+        "UmbraUI",
         "Unity.TextMeshPro",
         "UnityEngine.UI",
         "Unity.AI.Navigation"

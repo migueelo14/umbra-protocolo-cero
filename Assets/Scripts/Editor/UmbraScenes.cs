@@ -28,7 +28,7 @@ namespace Umbra.EditorTools
         private sealed class Ctx
         {
             public UmbraAssets.Mats M;
-            public TMP_FontAsset Font;
+            public TMP_FontAsset Font, Numbers;
             public Sprite Circle, Panel;
             public Transform Env;
             public bool Cold;
@@ -42,6 +42,7 @@ namespace Umbra.EditorTools
             {
                 M = new UmbraAssets.Mats(),
                 Font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(UmbraAssets.FontAsset),
+                Numbers = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(UmbraAssets.NumberFontAsset),
                 Circle = AssetDatabase.LoadAssetAtPath<Sprite>(UmbraAssets.CircleSprite),
                 Panel = AssetDatabase.LoadAssetAtPath<Sprite>(UmbraAssets.PanelSprite),
                 Cold = cold,
@@ -227,6 +228,16 @@ namespace Umbra.EditorTools
         }
 
         // ================================================================ UI
+        // Lienzo: Scale With Screen Size, referencia 1920×1080, Match = 1 (alto). En 20:9 el lienzo
+        // mide 2400×1080: el HUD conserva su tamaño y el ancho extra queda para ver más escenario.
+        // Zona segura: 100 px a izquierda y derecha para el HUD y los botones; los fondos llegan al borde.
+
+        private const float Safe = 100f;
+        private static readonly Color TextMain = new Color(0.94f, 0.94f, 0.94f);
+        private static readonly Color TextSoft = new Color(0.78f, 0.80f, 0.82f);
+        private static readonly Color Graphite = new Color(0.12f, 0.14f, 0.17f, 0.96f);
+        private static readonly Color ButtonRed = new Color(0.55f, 0.08f, 0.06f, 0.96f);
+        private static readonly Color Backdrop = new Color(0.02f, 0.02f, 0.03f, 0.88f);
 
         private static RectTransform UI(string name, Transform parent)
         {
@@ -262,11 +273,12 @@ namespace Umbra.EditorTools
         }
 
         private static TextMeshProUGUI Txt(Ctx c, Transform parent, string name, string text, float size, Color color,
-            TextAlignmentOptions align = TextAlignmentOptions.Center, FontStyles style = FontStyles.Normal)
+            TextAlignmentOptions align = TextAlignmentOptions.Center, FontStyles style = FontStyles.Normal, bool numbers = false)
         {
+            if (size < 32f) throw new System.ArgumentException($"[UMBRA] Texto «{name}» de {size} px: el mínimo es 32 px a 1920×1080.");
             var rt = UI(name, parent);
             var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
-            t.font = c.Font;
+            t.font = numbers && c.Numbers != null ? c.Numbers : c.Font;
             t.text = text;
             t.fontSize = size;
             t.color = color;
@@ -277,22 +289,140 @@ namespace Umbra.EditorTools
             return t;
         }
 
-        private static Button Btn(Ctx c, Transform parent, string name, string label, Vector2 pos, Vector2 size, UnityAction action, AudioClip click,
-            Color? color = null, Vector2? anchor = null)
+        /// <summary>Marco de foco (estado «Selected»): 4 barras blancas de 4 px por fuera del control.</summary>
+        private static void AddFocusFrame(Selectable target)
         {
-            var rt = Place(UI(name, parent), anchor ?? new Vector2(0.5f, 0.5f), pos, size);
-            var img = Img(rt, color ?? new Color(0.12f, 0.14f, 0.17f, 0.95f), c.Panel, raycast: true);
+            var frame = UI("MarcoFoco", target.transform);
+            Stretch(frame);
+            frame.offsetMin = new Vector2(-10f, -10f);
+            frame.offsetMax = new Vector2(10f, 10f);
+            (Vector2 min, Vector2 max, Vector2 size)[] bars =
+            {
+                (new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 4f)),
+                (new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0f, 4f)),
+                (new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(4f, 0f)),
+                (new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(4f, 0f)),
+            };
+            foreach (var (min, max, size) in bars)
+            {
+                var b = UI("Barra", frame);
+                b.anchorMin = min;
+                b.anchorMax = max;
+                b.pivot = new Vector2(min.x == max.x ? min.x : 0.5f, min.y == max.y ? min.y : 0.5f);
+                b.anchoredPosition = Vector2.zero;
+                b.sizeDelta = size;
+                Img(b, TextMain);
+            }
+            var focus = target.gameObject.AddComponent<FocusFrame>();
+            Ref(focus, "frame", frame.gameObject);
+        }
+
+        public const string ButtonPrefab = "Assets/UmbraUI/BotonUmbra.prefab";
+        public const string ButtonSecondaryPrefab = "Assets/UmbraUI/BotonUmbra_Secundario.prefab";
+        public const string TouchButtonPrefab = "Assets/Prefabs/UI/BotonTactil.prefab";
+
+        /// <summary>
+        /// Prefabs de la interfaz (tarea 007). BotonUmbra: botón principal, rojo, la acción más
+        /// importante de la pantalla. BotonUmbra_Secundario: variante grafito. Estados: Normal,
+        /// Highlighted (ratón encima), Pressed, Selected (foco del teclado: marco blanco y 5 % más
+        /// grande) y Disabled (gris y medio transparente). BotonTactil: círculo para Android.
+        /// Cada pantalla usa instancias: si cambias el prefab, cambian todos los botones.
+        /// </summary>
+        public static void BuildUiPrefabs()
+        {
+            var c = new Ctx
+            {
+                Font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(UmbraAssets.FontAsset),
+                Circle = AssetDatabase.LoadAssetAtPath<Sprite>(UmbraAssets.CircleSprite),
+                Panel = AssetDatabase.LoadAssetAtPath<Sprite>(UmbraAssets.PanelSprite),
+            };
+
+            // Botón principal.
+            var rt = UI("BotonUmbra", null);
+            rt.sizeDelta = new Vector2(560f, 96f);
+            var img = Img(rt, ButtonRed, c.Panel, raycast: true);
             var button = rt.gameObject.AddComponent<Button>();
             button.targetGraphic = img;
             var colors = button.colors;
-            colors.highlightedColor = new Color(1f, 0.85f, 0.85f);
-            colors.pressedColor = new Color(1f, 0.5f, 0.45f);
+            // Multiplicador 2: Normal = color del botón; Highlighted, un 33 % más claro; Pressed, un 30 % más oscuro.
+            colors.colorMultiplier = 2f;
+            colors.normalColor = new Color(0.5f, 0.5f, 0.5f);
+            colors.highlightedColor = new Color(0.67f, 0.67f, 0.67f);
+            colors.pressedColor = new Color(0.35f, 0.35f, 0.35f);
+            colors.selectedColor = new Color(0.5f, 0.5f, 0.5f);
+            colors.disabledColor = new Color(0.4f, 0.4f, 0.4f, 0.225f);
+            colors.fadeDuration = 0.08f;
             button.colors = colors;
-            var t = Txt(c, rt, "Texto", label, 42f, Color.white, style: FontStyles.Bold);
+            var t = Txt(c, rt, "Texto", "JUGAR", 44f, Color.white, style: FontStyles.Bold);
             Stretch(t.rectTransform);
-            UnityEventTools.AddPersistentListener(button.onClick, action);
-            var sound = rt.gameObject.AddComponent<UIButtonSound>();
-            Ref(sound, "clickSfx", click);
+            var bu = rt.gameObject.AddComponent<BotonUmbra>();
+            Ref(bu, "etiqueta", t);
+            Str(bu, "texto", "JUGAR");
+            Ref(rt.gameObject.AddComponent<BotonSonido>(), "clic", Sfx("sfx_ui_click"));
+            AddFocusFrame(button);
+            var primary = SavePrefab(rt.gameObject, ButtonPrefab);
+
+            // Variante secundaria: solo cambian el color y el tamaño del texto.
+            var inst = (GameObject)PrefabUtility.InstantiatePrefab(primary);
+            inst.name = "BotonUmbra_Secundario";
+            inst.GetComponent<Image>().color = Graphite;
+            var it = inst.GetComponentInChildren<TextMeshProUGUI>(true);
+            it.text = "OPCIONES";
+            Str(inst.GetComponent<BotonUmbra>(), "texto", "OPCIONES");
+            it.fontSize = 40f;
+            PrefabUtility.SaveAsPrefabAsset(inst, ButtonSecondaryPrefab);
+            Object.DestroyImmediate(inst);
+
+            // Botón táctil: círculo con borde claro; los hijos se estiran con el tamaño de cada uso.
+            var trt = UI("BotonTactil", null);
+            trt.sizeDelta = new Vector2(240f, 240f);
+            var timg = Img(trt, new Color(0f, 0f, 0f, 0f), c.Circle, raycast: true);
+            var ring = UI("Borde", trt);
+            Stretch(ring);
+            Img(ring, new Color(1f, 1f, 1f, 0.35f), c.Circle);
+            var inner = UI("Interior", trt);
+            Stretch(inner);
+            inner.offsetMin = new Vector2(4f, 4f);
+            inner.offsetMax = new Vector2(-4f, -4f);
+            Img(inner, new Color(0.12f, 0.14f, 0.17f, 0.9f), c.Circle);
+            var tt = Txt(c, trt, "Texto", "DISPARAR", 40f, Color.white, style: FontStyles.Bold);
+            Stretch(tt.rectTransform);
+            tt.textWrappingMode = TextWrappingModes.NoWrap;
+            var tb = trt.gameObject.AddComponent<TouchButton>();
+            Ref(tb, "background", inner.GetComponent<Image>());
+            Col(tb, "normalColor", new Color(0.12f, 0.14f, 0.17f, 0.9f));
+            Col(tb, "pressedColor", new Color(0.55f, 0.08f, 0.06f, 0.95f));
+            timg.color = new Color(0f, 0f, 0f, 0f);
+            SavePrefab(trt.gameObject, TouchButtonPrefab);
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>Guarda como overrides los cambios hechos por código en las instancias de prefabs de la escena.</summary>
+        private static void RecordInstanceChanges()
+        {
+            foreach (var root in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+                foreach (var comp in root.GetComponentsInChildren<Component>(true))
+                    if (comp != null && PrefabUtility.IsPartOfPrefabInstance(comp))
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(comp);
+        }
+
+        /// <summary>Instancia del prefab BotonUmbra (o su variante): cada uso solo cambia texto, posición, tamaño y On Click.</summary>
+        private static Button Btn(Ctx c, Transform parent, string name, string label, Vector2 pos, Vector2 size, UnityAction action, AudioClip click,
+            bool primary = false, Vector2? anchor = null, Vector2? pivot = null)
+        {
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(LoadPrefab(primary ? ButtonPrefab : ButtonSecondaryPrefab), parent);
+            go.name = name;
+            var rt = Place((RectTransform)go.transform, anchor ?? new Vector2(0.5f, 0.5f), pos, size, pivot);
+            var button = go.GetComponent<Button>();
+            var t = go.GetComponentInChildren<TextMeshProUGUI>(true);
+            t.text = label;
+            Str(go.GetComponent<BotonUmbra>(), "texto", label);
+            if (action != null) UnityEventTools.AddPersistentListener(button.onClick, action);
+            var sound = go.GetComponent<BotonSonido>();
+            if (click != null && click != sound.Clic) Ref(sound, "clic", click);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(rt);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(t);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(button);
             return button;
         }
 
@@ -304,7 +434,8 @@ namespace Umbra.EditorTools
             var scaler = go.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 1f;
             go.AddComponent<GraphicRaycaster>();
             return canvas;
         }
@@ -320,7 +451,7 @@ namespace Umbra.EditorTools
         private static RectTransform Bar(Ctx c, Transform parent, string name, Vector2 anchor, Vector2 pos, Vector2 size, Color fill)
         {
             var bg = Place(UI(name, parent), anchor, pos, size);
-            Img(bg, new Color(0f, 0f, 0f, 0.65f), c.Panel);
+            Img(bg, new Color(0f, 0f, 0f, 0.7f), c.Panel);
             var fillRt = UI("Relleno", bg);
             fillRt.anchorMin = Vector2.zero;
             fillRt.anchorMax = Vector2.one;
@@ -331,25 +462,245 @@ namespace Umbra.EditorTools
             return fillRt;
         }
 
-        private static GameObject EndPanel(Ctx c, Transform parent, string name, string title, Color titleColor, string subtitle,
-            params (string label, UnityAction action, AudioClip sfx)[] buttons)
+        private static PanelFocus Focus(GameObject panel, Selectable first, float inputLock = 0f)
+        {
+            var f = panel.AddComponent<PanelFocus>();
+            Ref(f, "first", first);
+            Float(f, "inputLock", inputLock);
+            return f;
+        }
+
+        /// <summary>Pantalla a pantalla completa: fondo oscuro de borde a borde, título y subtítulo.</summary>
+        private static RectTransform FullPanel(Ctx c, Transform parent, string name, string title, Color titleColor, string subtitle, float subtitleSize = 40f)
         {
             var rt = UI(name, parent);
             Stretch(rt);
-            Img(rt, new Color(0.02f, 0.02f, 0.03f, 0.82f), raycast: true);
-            var t = Txt(c, rt, "Titulo", title, 120f, titleColor, style: FontStyles.Bold);
-            Place(t.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 260f), new Vector2(1400f, 170f));
-            var s = Txt(c, rt, "Subtitulo", subtitle, 38f, new Color(0.85f, 0.85f, 0.85f));
-            Place(s.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 140f), new Vector2(1400f, 120f));
+            Img(rt, Backdrop, raycast: true);
+            var t = Txt(c, rt, "Titulo", title, 110f, titleColor, style: FontStyles.Bold);
+            Place(t.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 340f), new Vector2(1500f, 150f));
+            if (!string.IsNullOrEmpty(subtitle))
+            {
+                var s = Txt(c, rt, "Subtitulo", subtitle, subtitleSize, TextSoft);
+                Place(s.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 225f), new Vector2(1720f, 110f));
+            }
+            return rt;
+        }
+
+        /// <summary>Columna de botones centrada (24 px entre botones); el primero es el principal.</summary>
+        private static Button[] Column(Ctx c, Transform parent, float topY, params (string label, UnityAction action, AudioClip sfx)[] buttons)
+        {
+            var result = new Button[buttons.Length];
             for (int i = 0; i < buttons.Length; i++)
-                Btn(c, rt, $"Boton_{buttons[i].label}", buttons[i].label, new Vector2(0f, 10f - i * 120f), new Vector2(520f, 96f), buttons[i].action, buttons[i].sfx);
-            rt.gameObject.SetActive(false);
-            return rt.gameObject;
+                result[i] = Btn(c, parent, $"Boton_{buttons[i].label}", buttons[i].label, new Vector2(0f, topY - i * 120f), new Vector2(560f, 96f),
+                    buttons[i].action, buttons[i].sfx, primary: i == 0);
+            return result;
+        }
+
+        /// <summary>Línea de puntos y «¡Nuevo récord!» de Game Over y Victoria.</summary>
+        private static void EndInfo(Ctx c, RectTransform panel)
+        {
+            var stats = Txt(c, panel, "TextoPartida", "0 puntos · 0:00 · 0 enemigos", 40f, TextMain, numbers: true);
+            Place(stats.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 150f), new Vector2(1500f, 60f));
+            var record = Txt(c, panel, "TextoRecord", "¡Nuevo récord!", 52f, Amber, style: FontStyles.Bold);
+            Place(record.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 82f), new Vector2(1200f, 70f));
+            record.gameObject.SetActive(false);
+            var info = panel.gameObject.AddComponent<EndPanelInfo>();
+            Ref(info, "stats", stats);
+            Ref(info, "record", record);
         }
 
         private const string ControlsText =
-            "<b>PC</b>  WASD / flechas: mover · Ratón: apuntar · J o clic: disparar · R: recargar · Esc: pausa\n" +
-            "<b>Android</b>  Joystick: mover (apuntado asistido) · DISPARAR · RECARGAR · II: pausa";
+            "<b>PC</b>  WASD: mover · Ratón: apuntar · J/clic: disparar · R: recargar · Espacio: saltar · Esc: pausa\n" +
+            "<b>Android</b>  Joystick: mover · DISPARAR · RECARGAR · SALTAR · II o Atrás: pausa";
+
+        // ------------------------------------------------------------ ventanas compartidas
+
+        /// <summary>Pantalla Opciones: 4 filas (etiqueta · control · valor) y Volver.</summary>
+        private static OptionsPanel BuildOptions(Ctx c, Transform root)
+        {
+            var click = Sfx("sfx_ui_click");
+            var rt = FullPanel(c, root, "PanelOpciones", "OPCIONES", TextMain, null);
+            var panel = rt.gameObject.AddComponent<OptionsPanel>();
+            Ref(panel, "previewSfx", click);
+
+            Slider SliderRow(string name, string label, float y, string valueField, string sliderField)
+            {
+                var row = Row(c, rt, "Fila" + name, label, y);
+                var srt = Place(UI("Deslizador" + name, row), new Vector2(0f, 0.5f), new Vector2(560f, 0f), new Vector2(480f, 104f), new Vector2(0f, 0.5f));
+                Img(srt, new Color(0f, 0f, 0f, 0f), raycast: true); // toda la fila es zona táctil
+                var track = UI("Fondo", srt);
+                track.anchorMin = new Vector2(0f, 0.5f);
+                track.anchorMax = new Vector2(1f, 0.5f);
+                track.sizeDelta = new Vector2(0f, 20f);
+                Img(track, new Color(0.32f, 0.34f, 0.38f), c.Panel);
+                var fillArea = UI("ZonaRelleno", srt);
+                fillArea.anchorMin = new Vector2(0f, 0.5f);
+                fillArea.anchorMax = new Vector2(1f, 0.5f);
+                fillArea.sizeDelta = new Vector2(0f, 20f);
+                var fill = UI("Relleno", fillArea);
+                Stretch(fill);
+                Img(fill, Cyan, c.Panel);
+                var handleArea = UI("ZonaPomo", srt);
+                handleArea.anchorMin = new Vector2(0f, 0.5f);
+                handleArea.anchorMax = new Vector2(1f, 0.5f);
+                handleArea.sizeDelta = new Vector2(-60f, 60f);
+                var handle = UI("Pomo", handleArea);
+                handle.sizeDelta = new Vector2(60f, 0f);
+                var handleImg = Img(handle, TextMain, c.Circle, raycast: true);
+                var s = srt.gameObject.AddComponent<Slider>();
+                s.fillRect = fill;
+                s.handleRect = handle;
+                s.targetGraphic = handleImg;
+                s.direction = Slider.Direction.LeftToRight;
+                s.minValue = 0f;
+                s.maxValue = 1f;
+                s.value = 0.8f;
+                var colors = s.colors;
+                colors.highlightedColor = new Color(1f, 0.82f, 0.8f);
+                colors.selectedColor = Color.white;
+                s.colors = colors;
+                AddFocusFrame(s);
+                var value = Txt(c, row, "Valor", "80 %", 44f, TextMain, TextAlignmentOptions.Right, FontStyles.Bold, numbers: true);
+                Place(value.rectTransform, new Vector2(1f, 0.5f), new Vector2(-40f, 0f), new Vector2(200f, 60f), new Vector2(1f, 0.5f));
+                Ref(panel, sliderField, s);
+                Ref(panel, valueField, value);
+                return s;
+            }
+
+            Toggle ToggleRow(string name, string label, float y, string stateField, string toggleField)
+            {
+                var row = Row(c, rt, "Fila" + name, label, y);
+                var trt = Place(UI("Interruptor" + name, row), new Vector2(0f, 0.5f), new Vector2(560f, 0f), new Vector2(480f, 104f), new Vector2(0f, 0.5f));
+                Img(trt, new Color(0f, 0f, 0f, 0f), raycast: true);
+                var box = Place(UI("Caja", trt), new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(140f, 72f), new Vector2(0f, 0.5f));
+                var boxImg = Img(box, new Color(0.32f, 0.34f, 0.38f), c.Panel);
+                var mark = Place(UI("Marca", box), new Vector2(1f, 0.5f), new Vector2(-8f, 0f), new Vector2(64f, 56f), new Vector2(1f, 0.5f));
+                var markImg = Img(mark, Cyan, c.Panel);
+                var t = trt.gameObject.AddComponent<Toggle>();
+                t.targetGraphic = boxImg;
+                t.graphic = markImg;
+                t.isOn = true;
+                var colors = t.colors;
+                colors.highlightedColor = new Color(1f, 0.82f, 0.8f);
+                colors.selectedColor = Color.white;
+                colors.disabledColor = new Color(0.55f, 0.55f, 0.55f, 0.45f);
+                t.colors = colors;
+                trt.gameObject.AddComponent<ToggleArrows>();
+                AddFocusFrame(t);
+                var state = Txt(c, trt, "Estado", "SÍ", 44f, TextMain, TextAlignmentOptions.Left, FontStyles.Bold);
+                Place(state.rectTransform, new Vector2(0f, 0.5f), new Vector2(170f, 0f), new Vector2(380f, 60f), new Vector2(0f, 0.5f));
+                Ref(panel, toggleField, t);
+                Ref(panel, stateField, state);
+                return t;
+            }
+
+            var music = SliderRow("Musica", "Volumen de la música", 200f, "musicValue", "music");
+            var sfx = SliderRow("Efectos", "Volumen de los efectos", 80f, "sfxValue", "sfx");
+            var touch = ToggleRow("Tactiles", "Mostrar botones táctiles", -40f, "touchState", "touch");
+            var full = ToggleRow("PantallaCompleta", "Pantalla completa", -160f, "fullscreenState", "fullscreen");
+            var back = Btn(c, rt, "Boton_Volver", "Volver", new Vector2(0f, -300f), new Vector2(560f, 96f), panel.Close, click, primary: true);
+            var hint = Txt(c, rt, "Ayuda", "Flechas: elegir y cambiar · Intro: aceptar · Esc: volver", 32f, TextSoft);
+            Place(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -410f), new Vector2(1500f, 50f));
+
+            // Navegación con flechas: arriba/abajo entre filas; izquierda/derecha cambian el valor.
+            Selectable[] order = { music, sfx, touch, full, back };
+            for (int i = 0; i < order.Length; i++)
+            {
+                var nav = new Navigation { mode = Navigation.Mode.Explicit };
+                nav.selectOnUp = order[(i + order.Length - 1) % order.Length];
+                nav.selectOnDown = order[(i + 1) % order.Length];
+                order[i].navigation = nav;
+            }
+            Focus(rt.gameObject, music);
+            rt.gameObject.SetActive(false);
+            return panel;
+        }
+
+        /// <summary>Fila de Opciones: panel de 1300×104 con la etiqueta a la izquierda.</summary>
+        private static RectTransform Row(Ctx c, RectTransform parent, string name, string label, float y)
+        {
+            var row = Place(UI(name, parent), new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(1300f, 104f));
+            Img(row, Graphite, c.Panel);
+            var l = Txt(c, row, "Etiqueta", label, 40f, TextMain, TextAlignmentOptions.Left);
+            Place(l.rectTransform, new Vector2(0f, 0.5f), new Vector2(40f, 0f), new Vector2(500f, 60f), new Vector2(0f, 0.5f));
+            return row;
+        }
+
+        /// <summary>Pantalla Récords: cabecera + 5 filas (Puesto, Puntos, Tiempo, Resultado, Fecha).</summary>
+        private static RecordsPanel BuildRecords(Ctx c, Transform root)
+        {
+            var click = Sfx("sfx_ui_click");
+            var rt = FullPanel(c, root, "PanelRecords", "RÉCORDS", Amber, null);
+            var panel = rt.gameObject.AddComponent<RecordsPanel>();
+            float[] widths = { 180f, 300f, 220f, 380f, 320f };
+            string[] heads = { "Puesto", "Puntos", "Tiempo", "Resultado", "Fecha" };
+            bool[] mono = { true, true, true, false, true };
+
+            void Cells(RectTransform row, string[] texts, float size, Color color, FontStyles style, TMP_Text[] into, int offset)
+            {
+                float x = 0f;
+                for (int i = 0; i < 5; i++)
+                {
+                    var t = Txt(c, row, heads[i], texts[i], size, color, i == 3 ? TextAlignmentOptions.Left : TextAlignmentOptions.Center, style, numbers: mono[i] && into != null);
+                    Place(t.rectTransform, new Vector2(0f, 0.5f), new Vector2(x + (i == 3 ? 30f : 0f), 0f), new Vector2(widths[i] - (i == 3 ? 30f : 0f), size + 16f), new Vector2(0f, 0.5f));
+                    if (into != null) into[offset + i] = t;
+                    x += widths[i];
+                }
+            }
+
+            var header = Place(UI("Cabecera", rt), new Vector2(0.5f, 0.5f), new Vector2(0f, 230f), new Vector2(1400f, 64f));
+            Cells(header, heads, 36f, TextSoft, FontStyles.Bold, null, 0);
+
+            var cells = new TMP_Text[RecordBook.Capacity * 5];
+            var rows = new GameObject[RecordBook.Capacity];
+            for (int r = 0; r < RecordBook.Capacity; r++)
+            {
+                var row = Place(UI($"FilaRecord{r + 1}", rt), new Vector2(0.5f, 0.5f), new Vector2(0f, 150f - r * 92f), new Vector2(1400f, 80f));
+                Img(row, r % 2 == 0 ? Graphite : new Color(0.08f, 0.09f, 0.11f, 0.96f), c.Panel);
+                Cells(row, new[] { $"{r + 1}", "0", "0:00", "Victoria", "01/01/2026" }, 40f, TextMain, FontStyles.Normal, cells, r * 5);
+                rows[r] = row.gameObject;
+            }
+            Refs(panel, "cells", cells);
+            Refs(panel, "rows", rows);
+
+            var empty = Txt(c, rt, "SinRecords", "Aún no hay récords. ¡Juega una partida!", 44f, TextSoft);
+            Place(empty.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(1400f, 70f));
+            Ref(panel, "emptyText", empty);
+
+            var back = Btn(c, rt, "Boton_Volver", "Volver", new Vector2(-300f, -360f), new Vector2(560f, 96f), panel.Close, click, primary: true);
+            var clear = Btn(c, rt, "Boton_BorrarRecords", "Borrar récords", new Vector2(300f, -360f), new Vector2(560f, 96f), panel.ClearRecords, click);
+            Ref(panel, "clearButton", clear);
+            Ref(panel, "clearLabel", clear.GetComponentInChildren<TMP_Text>());
+            Focus(rt.gameObject, back);
+            rt.gameObject.SetActive(false);
+            return panel;
+        }
+
+        /// <summary>«¿Volver al menú?» desde la pausa. Foco por defecto en Cancelar (la opción segura).</summary>
+        private static ConfirmPanel BuildConfirm(Ctx c, Transform root, GameController gc)
+        {
+            var click = Sfx("sfx_ui_click");
+            var rt = UI("PanelConfirmarMenu", root);
+            Stretch(rt);
+            Img(rt, new Color(0f, 0f, 0f, 0.6f), raycast: true);
+            var box = Place(UI("Ventana", rt), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1100f, 500f));
+            Img(box, Graphite, c.Panel);
+            var title = Txt(c, box, "Titulo", "¿Volver al menú?", 72f, TextMain, style: FontStyles.Bold);
+            Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -50f), new Vector2(1000f, 100f));
+            var body = Txt(c, box, "Texto", "Se perderá esta partida.", 40f, TextSoft);
+            Place(body.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -170f), new Vector2(1000f, 60f));
+            var panel = rt.gameObject.AddComponent<ConfirmPanel>();
+            var cancel = Btn(c, box, "Boton_Cancelar", "Cancelar", new Vector2(-250f, 90f), new Vector2(440f, 96f), panel.Cancel, click,
+                anchor: new Vector2(0.5f, 0f));
+            Btn(c, box, "Boton_SalirAlMenu", "Salir al menú", new Vector2(250f, 90f), new Vector2(440f, 96f), panel.Confirm, click,
+                primary: true, anchor: new Vector2(0.5f, 0f));
+            UnityEventTools.AddPersistentListener(panel.OnConfirm, gc.GoToMenu);
+            Focus(rt.gameObject, cancel);
+            rt.gameObject.SetActive(false);
+            return panel;
+        }
+
+        // ------------------------------------------------------------ HUD
 
         private static HUD BuildHud(Ctx c, GameController gc, PlayerHealth player, PlayerWeapon weapon, BossController boss)
         {
@@ -358,57 +709,102 @@ namespace Umbra.EditorTools
             var click = Sfx("sfx_ui_click");
             var start = Sfx("sfx_ui_start");
 
-            // Vida y munición (arriba izquierda)
-            var box = Place(UI("PanelJugador", root), new Vector2(0f, 1f), new Vector2(30f, -30f), new Vector2(560f, 190f));
-            Img(box, new Color(0f, 0f, 0f, 0.45f), c.Panel);
-            var lifeLabel = Txt(c, box, "EtiquetaVida", "VIDA", 30f, new Color(0.9f, 0.9f, 0.9f), TextAlignmentOptions.Left, FontStyles.Bold);
-            Place(lifeLabel.rectTransform, new Vector2(0f, 1f), new Vector2(24f, -14f), new Vector2(200f, 40f));
-            var healthFill = Bar(c, box, "BarraVida", new Vector2(0f, 1f), new Vector2(24f, -58f), new Vector2(510f, 44f), new Color(0.85f, 0.12f, 0.1f));
-            var healthText = Txt(c, healthFill.parent, "TextoVida", "100 / 100", 30f, Color.white, style: FontStyles.Bold);
+            var game = UI("HudJuego", root);
+            Stretch(game);
+
+            // Vida y munición (arriba izquierda, dentro de la zona segura).
+            var box = Place(UI("PanelJugador", game), new Vector2(0f, 1f), new Vector2(Safe, -40f), new Vector2(600f, 200f));
+            Img(box, new Color(0f, 0f, 0f, 0.55f), c.Panel);
+            var lifeLabel = Txt(c, box, "EtiquetaVida", "VIDA", 32f, TextSoft, TextAlignmentOptions.Left, FontStyles.Bold);
+            Place(lifeLabel.rectTransform, new Vector2(0f, 1f), new Vector2(24f, -12f), new Vector2(240f, 44f));
+            var healthFill = Bar(c, box, "BarraVida", new Vector2(0f, 1f), new Vector2(24f, -58f), new Vector2(552f, 56f), new Color(0.85f, 0.12f, 0.1f));
+            var healthText = Txt(c, healthFill.parent, "TextoVida", "100 / 100", 38f, Color.white, style: FontStyles.Bold, numbers: true);
             Stretch(healthText.rectTransform);
-            var ammoLabel = Txt(c, box, "EtiquetaMunicion", "MUNICIÓN", 30f, new Color(0.9f, 0.9f, 0.9f), TextAlignmentOptions.Left, FontStyles.Bold);
-            Place(ammoLabel.rectTransform, new Vector2(0f, 1f), new Vector2(24f, -118f), new Vector2(200f, 50f));
-            var ammoText = Txt(c, box, "TextoMunicion", "12 / 36", 46f, Amber, TextAlignmentOptions.Left, FontStyles.Bold);
-            Place(ammoText.rectTransform, new Vector2(0f, 1f), new Vector2(210f, -110f), new Vector2(200f, 60f));
-            var ammoHint = Txt(c, box, "AvisoMunicion", "", 26f, new Color(1f, 0.5f, 0.4f), TextAlignmentOptions.Left, FontStyles.Bold);
-            Place(ammoHint.rectTransform, new Vector2(0f, 1f), new Vector2(370f, -118f), new Vector2(190f, 50f));
+            var ammoLabel = Txt(c, box, "EtiquetaMunicion", "MUNICIÓN", 32f, TextSoft, TextAlignmentOptions.Left, FontStyles.Bold);
+            Place(ammoLabel.rectTransform, new Vector2(0f, 1f), new Vector2(24f, -132f), new Vector2(240f, 50f));
+            var ammoText = Txt(c, box, "TextoMunicion", "12 / 36", 60f, Amber, TextAlignmentOptions.Left, FontStyles.Bold, numbers: true);
+            Place(ammoText.rectTransform, new Vector2(0f, 1f), new Vector2(260f, -122f), new Vector2(320f, 72f));
 
-            // Nivel (arriba centro)
-            var level = Txt(c, root, "TextoNivel", gc.LevelLabel, 40f, c.Cold ? Cyan : Red, style: FontStyles.Bold);
-            Place(level.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(1000f, 60f));
+            // Avisos (debajo, solo cuando hay alguno).
+            var alerts = Place(UI("PanelAvisos", game), new Vector2(0f, 1f), new Vector2(Safe, -256f), new Vector2(600f, 60f));
+            Img(alerts, new Color(0f, 0f, 0f, 0.7f), c.Panel);
+            var layout = alerts.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(24, 24, 10, 10);
+            layout.spacing = 4f;
+            layout.childControlHeight = true;
+            layout.childControlWidth = true;
+            layout.childForceExpandHeight = false;
+            var fitter = alerts.gameObject.AddComponent<ContentSizeFitter>();
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var lowHealth = Txt(c, alerts, "AvisoVida", "¡Vida baja! Busca un botiquín", 36f, new Color(1f, 0.36f, 0.3f), TextAlignmentOptions.Left, FontStyles.Bold);
+            lowHealth.gameObject.SetActive(false);
+            var ammoHint = Txt(c, alerts, "AvisoMunicion", "", 36f, Amber, TextAlignmentOptions.Left, FontStyles.Bold);
+            ammoHint.gameObject.SetActive(false);
+            alerts.gameObject.SetActive(false);
 
-            // Boss (barra grande, solo cuando aparece)
-            var bossPanel = Place(UI("PanelBoss", root), new Vector2(0.5f, 1f), new Vector2(0f, -100f), new Vector2(1000f, 110f));
-            var bossText = Txt(c, bossPanel, "NombreBoss", "NÚCLEO MUTADO", 36f, new Color(1f, 0.6f, 0.4f), style: FontStyles.Bold);
-            Place(bossText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, 0f), new Vector2(1000f, 50f));
-            var bossFill = Bar(c, bossPanel, "BarraBoss", new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(1000f, 46f), new Color(0.95f, 0.35f, 0.08f));
+            // Nivel (arriba centro).
+            // «NIVEL 2» grande y el nombre del sector debajo, más pequeño (no invade el panel del jugador).
+            var level = Txt(c, game, "TextoNivel", HUD.FormatLevel(gc.LevelLabel), 44f, c.Cold ? Cyan : Red, style: FontStyles.Bold);
+            Place(level.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -36f), new Vector2(560f, 110f));
+            level.textWrappingMode = TextWrappingModes.NoWrap;
+            level.lineSpacing = -10f;
 
-            // Controles táctiles (solo Android / pantalla táctil)
+            // Pausa (arriba derecha): siempre visible, 120×120.
+            var pauseBtn = Btn(c, game, "BotonPausa", "", new Vector2(-Safe, -40f), new Vector2(120f, 120f), gc.TogglePause, click,
+                anchor: new Vector2(1f, 1f));
+            foreach (float x in new[] { -18f, 18f })
+            {
+                var bar = Place(UI("Icono", pauseBtn.transform), new Vector2(0.5f, 0.5f), new Vector2(x, 0f), new Vector2(18f, 56f));
+                Img(bar, Color.white);
+            }
+            pauseBtn.navigation = new Navigation { mode = Navigation.Mode.None };
+
+            // Boss (abajo centro, solo en su zona).
+            var bossPanel = Place(UI("PanelBoss", game), new Vector2(0.5f, 0f), new Vector2(0f, 40f), new Vector2(700f, 120f));
+            Img(bossPanel, new Color(0f, 0f, 0f, 0.55f), c.Panel);
+            var bossText = Txt(c, bossPanel, "NombreBoss", "NÚCLEO MUTADO", 36f, Amber, style: FontStyles.Bold);
+            Place(bossText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(660f, 48f));
+            var bossFill = Bar(c, bossPanel, "BarraBoss", new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(660f, 48f), new Color(1f, 0.55f, 0.1f));
+
+            // Controles táctiles: ≥120×120 px, 24 px entre ellos, 40 px del borde inferior, dentro de la zona segura.
             var touch = UI("TouchControls", root);
             Stretch(touch);
-            var joyArea = Place(UI("Joystick", touch), new Vector2(0f, 0f), new Vector2(270f, 260f), new Vector2(330f, 330f), new Vector2(0.5f, 0.5f));
-            Img(joyArea, new Color(1f, 1f, 1f, 0.12f), c.Circle, raycast: true);
+            var joyArea = Place(UI("Joystick", touch), new Vector2(0f, 0f), new Vector2(Safe + 160f, 40f + 160f), new Vector2(320f, 320f), new Vector2(0.5f, 0.5f));
+            Img(joyArea, new Color(0.12f, 0.14f, 0.17f, 0.55f), c.Circle, raycast: true);
             var knob = Place(UI("Pomo", joyArea), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(140f, 140f));
-            Img(knob, new Color(1f, 1f, 1f, 0.4f), c.Circle);
+            Img(knob, new Color(0.94f, 0.94f, 0.94f, 0.75f), c.Circle);
             var joystick = joyArea.gameObject.AddComponent<TouchJoystick>();
             Ref(joystick, "area", joyArea);
             Ref(joystick, "knob", knob);
-            TouchBtn(c, touch, "BotonDisparar", "DISPARAR", TouchAction.Fire, new Vector2(-230f, 240f), 250f);
-            TouchBtn(c, touch, "BotonRecargar", "RECARGAR", TouchAction.Reload, new Vector2(-480f, 150f), 180f);
-            var pauseBtn = Btn(c, touch, "BotonPausa", "II", new Vector2(-40f, -40f), new Vector2(120f, 110f), gc.TogglePause, click,
-                new Color(0.12f, 0.14f, 0.17f, 0.7f), new Vector2(1f, 1f));
-            pauseBtn.GetComponent<RectTransform>().pivot = new Vector2(1f, 1f);
+            TouchBtn(c, touch, "BotonDisparar", "DISPARAR", TouchAction.Fire, new Vector2(-(Safe + 120f), 40f + 120f), 240f, 40f);
+            TouchBtn(c, touch, "BotonSaltar", "SALTAR", TouchAction.Jump, new Vector2(-(Safe + 240f + 24f + 105f), 40f + 105f), 210f, 34f);
+            TouchBtn(c, touch, "BotonRecargar", "RECARGAR", TouchAction.Reload, new Vector2(-(Safe + 120f), 40f + 240f + 24f + 105f), 210f, 32f);
 
-            // Paneles
-            var pause = EndPanel(c, root, "PanelPausa", "PAUSA", Color.white, ControlsText,
-                ("Continuar", gc.Resume, click), ("Reiniciar", gc.Restart, start), ("Menú", gc.GoToMenu, click));
-            var gameOver = EndPanel(c, root, "PanelGameOver", "GAME OVER", Red, "La contaminación te ha alcanzado.",
-                ("Reiniciar", gc.Restart, start), ("Menú", gc.GoToMenu, click));
-            var victory = EndPanel(c, root, "PanelVictory", "VICTORIA", new Color(0.4f, 1f, 0.5f), "El Núcleo Mutado ha sido destruido. Protocolo Cero completado.",
-                ("Volver a jugar", gc.Restart, start), ("Menú", gc.GoToMenu, click));
-            Ref(gc, "pausePanel", pause);
-            Ref(gc, "gameOverPanel", gameOver);
-            Ref(gc, "victoryPanel", victory);
+            // Pantallas.
+            var pause = FullPanel(c, root, "PanelPausa", "PAUSA", TextMain, ControlsText, 32f);
+            var pauseButtons = Column(c, pause, 60f, ("Continuar", gc.Resume, click), ("Opciones", gc.OpenOptions, click),
+                ("Reiniciar", gc.Restart, start), ("Menú", gc.AskGoToMenu, click));
+            Focus(pause.gameObject, pauseButtons[0]);
+            pause.gameObject.SetActive(false);
+
+            var gameOver = FullPanel(c, root, "PanelGameOver", "GAME OVER", Red, "Te alcanzó la contaminación.");
+            EndInfo(c, gameOver);
+            var goButtons = Column(c, gameOver, -40f, ("Reiniciar", gc.Restart, start), ("Menú", gc.GoToMenu, click));
+            Focus(gameOver.gameObject, goButtons[0], 1f);
+            gameOver.gameObject.SetActive(false);
+
+            var victory = FullPanel(c, root, "PanelVictory", "VICTORIA", Cyan, "Núcleo destruido. ¡Sector limpio!");
+            EndInfo(c, victory);
+            var vButtons = Column(c, victory, -40f, ("Volver a jugar", gc.Restart, start), ("Récords", gc.OpenRecords, click), ("Menú", gc.GoToMenu, click));
+            Focus(victory.gameObject, vButtons[0], 1f);
+            victory.gameObject.SetActive(false);
+
+            Ref(gc, "pausePanel", pause.gameObject);
+            Ref(gc, "gameOverPanel", gameOver.gameObject);
+            Ref(gc, "victoryPanel", victory.gameObject);
+            Ref(gc, "optionsPanel", BuildOptions(c, root));
+            Ref(gc, "recordsPanel", BuildRecords(c, root));
+            Ref(gc, "confirmMenuPanel", BuildConfirm(c, root, gc));
 
             var hud = canvas.gameObject.AddComponent<HUD>();
             Ref(hud, "playerHealth", player);
@@ -416,6 +812,9 @@ namespace Umbra.EditorTools
             Ref(hud, "boss", boss);
             Ref(hud, "healthFill", healthFill);
             Ref(hud, "healthText", healthText);
+            Ref(hud, "lowHealthText", lowHealth);
+            Ref(hud, "alertsPanel", alerts.gameObject);
+            Ref(hud, "gameplayGroup", game.gameObject);
             Ref(hud, "ammoText", ammoText);
             Ref(hud, "ammoHint", ammoHint);
             Ref(hud, "levelText", level);
@@ -430,15 +829,18 @@ namespace Umbra.EditorTools
             return hud;
         }
 
-        private static void TouchBtn(Ctx c, Transform parent, string name, string label, TouchAction action, Vector2 pos, float size)
+        private static void TouchBtn(Ctx c, Transform parent, string name, string label, TouchAction action, Vector2 pos, float size, float labelSize)
         {
-            var rt = Place(UI(name, parent), new Vector2(1f, 0f), pos, new Vector2(size, size), new Vector2(0.5f, 0.5f));
-            var img = Img(rt, new Color(1f, 1f, 1f, 0.22f), c.Circle, raycast: true);
-            var t = Txt(c, rt, "Texto", label, size * 0.15f, Color.white, style: FontStyles.Bold);
-            Stretch(t.rectTransform);
-            var b = rt.gameObject.AddComponent<TouchButton>();
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(LoadPrefab(TouchButtonPrefab), parent);
+            go.name = name;
+            var rt = Place((RectTransform)go.transform, new Vector2(1f, 0f), pos, new Vector2(size, size), new Vector2(0.5f, 0.5f));
+            var t = go.GetComponentInChildren<TextMeshProUGUI>(true);
+            t.text = label;
+            t.fontSize = labelSize;
+            var b = go.GetComponent<TouchButton>();
             Enum(b, "action", (int)action);
-            Ref(b, "background", img);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(rt);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(t);
         }
 
         // ================================================================ escena: Menu
@@ -474,31 +876,47 @@ namespace Umbra.EditorTools
             camGo.transform.SetPositionAndRotation(new Vector3(-1.5f, 1.5f, 3f) - rot * Vector3.forward * 30f, rot);
 
             var (gc, _) = BuildControllers("", "", GameState.Menu, "music_menu");
+            var click = Sfx("sfx_ui_click");
 
             var canvas = Canvas("MenuUI");
             var root = canvas.transform;
-            var shade = Place(UI("Sombra", root), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(1100f, 1080f), new Vector2(0f, 0.5f));
-            Img(shade, new Color(0f, 0f, 0f, 0.62f));
-            var title = Txt(c, root, "Titulo", "UMBRA", 190f, Red, TextAlignmentOptions.Left, FontStyles.Bold);
-            Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(110f, -90f), new Vector2(950f, 230f), new Vector2(0f, 1f));
-            var sub = Txt(c, root, "Subtitulo", "PROTOCOLO CERO", 64f, Color.white, TextAlignmentOptions.Left, FontStyles.Bold);
-            Place(sub.rectTransform, new Vector2(0f, 1f), new Vector2(116f, -305f), new Vector2(950f, 90f), new Vector2(0f, 1f));
-            var tag = Txt(c, root, "Lema", "Shooter de horror industrial con vista isométrica.\nAtraviesa dos sectores contaminados y destruye al Núcleo Mutado.", 30f,
-                new Color(0.8f, 0.8f, 0.8f), TextAlignmentOptions.Left);
-            Place(tag.rectTransform, new Vector2(0f, 1f), new Vector2(118f, -400f), new Vector2(900f, 100f), new Vector2(0f, 1f));
-            var play = Btn(c, root, "BotonJugar", "JUGAR", new Vector2(118f, -560f), new Vector2(520f, 110f), gc.StartGame, Sfx("sfx_ui_start"),
-                new Color(0.55f, 0.08f, 0.06f, 0.95f), new Vector2(0f, 1f));
-            play.GetComponent<RectTransform>().pivot = new Vector2(0f, 1f);
-            var quit = Btn(c, root, "BotonSalir", "SALIR", new Vector2(118f, -690f), new Vector2(520f, 90f), gc.QuitGame, Sfx("sfx_ui_click"),
-                null, new Vector2(0f, 1f));
-            quit.GetComponent<RectTransform>().pivot = new Vector2(0f, 1f);
-            var controls = Txt(c, root, "Controles", ControlsText, 24f, new Color(0.75f, 0.75f, 0.75f), TextAlignmentOptions.BottomLeft);
-            Place(controls.rectTransform, new Vector2(0f, 0f), new Vector2(118f, 40f), new Vector2(1500f, 90f), new Vector2(0f, 0f));
-            var credits = Txt(c, root, "Creditos", "Modelos, texturas, SFX y música generados por código · ver GDD.md", 22f,
-                new Color(0.6f, 0.6f, 0.6f), TextAlignmentOptions.BottomRight);
-            Place(credits.rectTransform, new Vector2(1f, 0f), new Vector2(-40f, 40f), new Vector2(900f, 40f), new Vector2(1f, 0f));
+            var menu = UI("MenuPrincipal", root);
+            Stretch(menu);
+            // Franja oscura desde el borde izquierdo (los fondos llegan al borde; el texto, dentro de la zona segura).
+            var shade = Place(UI("Sombra", menu), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(1100f, 1080f), new Vector2(0f, 0.5f));
+            shade.anchorMin = new Vector2(0f, 0f);
+            shade.anchorMax = new Vector2(0f, 1f);
+            shade.sizeDelta = new Vector2(1100f, 0f);
+            Img(shade, new Color(0f, 0f, 0f, 0.66f));
+            float x = Safe + 18f;
+            var title = Txt(c, menu, "Titulo", "UMBRA", 190f, Red, TextAlignmentOptions.Left, FontStyles.Bold);
+            Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(x - 8f, -70f), new Vector2(950f, 230f), new Vector2(0f, 1f));
+            var sub = Txt(c, menu, "Subtitulo", "PROTOCOLO CERO", 64f, Color.white, TextAlignmentOptions.Left, FontStyles.Bold);
+            Place(sub.rectTransform, new Vector2(0f, 1f), new Vector2(x - 2f, -285f), new Vector2(950f, 90f), new Vector2(0f, 1f));
+            var tag = Txt(c, menu, "Lema", "Shooter de horror industrial con vista isométrica.\nCruza dos sectores y destruye al Núcleo Mutado.", 32f,
+                TextSoft, TextAlignmentOptions.Left);
+            Place(tag.rectTransform, new Vector2(0f, 1f), new Vector2(x, -385f), new Vector2(940f, 96f), new Vector2(0f, 1f));
+            var unlock = Txt(c, menu, "Desbloqueado", "Visor de veterano desbloqueado", 32f, Amber, TextAlignmentOptions.Right, FontStyles.Bold);
+            Place(unlock.rectTransform, new Vector2(1f, 1f), new Vector2(-Safe, -40f), new Vector2(700f, 60f), new Vector2(1f, 1f));
+            Ref(menu.gameObject.AddComponent<UnlockLabel>(), "label", unlock.gameObject);
+
+            var pivot = new Vector2(0f, 1f);
+            var play = Btn(c, menu, "BotonJugar", "JUGAR", new Vector2(x, -505f), new Vector2(560f, 104f), gc.StartGame, Sfx("sfx_ui_start"),
+                primary: true, anchor: pivot, pivot: pivot);
+            Btn(c, menu, "BotonOpciones", "OPCIONES", new Vector2(x, -633f), new Vector2(560f, 88f), gc.OpenOptions, click, anchor: pivot, pivot: pivot);
+            Btn(c, menu, "BotonRecords", "RÉCORDS", new Vector2(x, -745f), new Vector2(560f, 88f), gc.OpenRecords, click, anchor: pivot, pivot: pivot);
+            Btn(c, menu, "BotonSalir", "SALIR", new Vector2(x, -857f), new Vector2(560f, 88f), gc.QuitGame, click, anchor: pivot, pivot: pivot);
+            var controls = Txt(c, menu, "Controles", ControlsText, 32f, TextSoft, TextAlignmentOptions.BottomLeft);
+            Place(controls.rectTransform, new Vector2(0f, 0f), new Vector2(x, 36f), new Vector2(1720f, 90f), new Vector2(0f, 0f));
+            controls.textWrappingMode = TextWrappingModes.NoWrap;
+            Focus(menu.gameObject, play);
+
+            Ref(gc, "menuPanel", menu.gameObject);
+            Ref(gc, "optionsPanel", BuildOptions(c, root));
+            Ref(gc, "recordsPanel", BuildRecords(c, root));
             EventSystemObject();
 
+            RecordInstanceChanges();
             EditorSceneManager.SaveScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene(), UmbraSetup.BuildScenes[0]);
         }
 
@@ -561,6 +979,7 @@ namespace Umbra.EditorTools
             Pickups(new[] { new Vector2(17f, 21f), new Vector2(44f, 7f) }, new[] { new Vector2(9f, 4f), new Vector2(30f, 12f), new Vector2(54f, 14f) });
 
             WireLevel(c, gc, player, spawner, null);
+            RecordInstanceChanges();
             EditorSceneManager.SaveScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene(), UmbraSetup.BuildScenes[1]);
             _ = cam;
         }
@@ -650,11 +1069,47 @@ namespace Umbra.EditorTools
             Vec2(trigger, "cameraBoundsMax", new Vector2(W - 8f, D - 6f));
             Ref(trigger, "gateSfx", Sfx("sfx_gate_slam"));
 
-            WireLevel(c, gc, player, spawner, boss);
+            var hud = WireLevel(c, gc, player, spawner, boss);
+            Ref(trigger, "intro", BuildBossIntro(c, hud.transform, cam));
+            RecordInstanceChanges();
             EditorSceneManager.SaveScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene(), UmbraSetup.BuildScenes[2]);
         }
 
-        private static void WireLevel(Ctx c, GameController gc, GameObject player, EnemySpawner spawner, BossController boss)
+        /// <summary>Cinemática «Presentación del Boss»: franjas negras, nombre, «¡Prepárate!» y cómo saltarla.</summary>
+        private static BossIntro BuildBossIntro(Ctx c, Transform hudRoot, CameraFollow cam)
+        {
+            var root = hudRoot.GetComponentInParent<Canvas>().transform;
+            var panel = UI("Cinematica_PresentacionBoss", root);
+            Stretch(panel);
+            var top = Place(UI("FranjaSuperior", panel), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 140f), new Vector2(0.5f, 1f));
+            top.anchorMin = new Vector2(0f, 1f);
+            top.anchorMax = new Vector2(1f, 1f);
+            Img(top, Color.black);
+            var bottom = Place(UI("FranjaInferior", panel), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(0f, 140f), new Vector2(0.5f, 0f));
+            bottom.anchorMin = new Vector2(0f, 0f);
+            bottom.anchorMax = new Vector2(1f, 0f);
+            Img(bottom, Color.black);
+            var name = Txt(c, panel, "NombreBoss", "NÚCLEO MUTADO", 110f, new Color(1f, 0.75f, 0.2f), style: FontStyles.Bold);
+            Place(name.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 300f), new Vector2(1400f, 150f));
+            var ready = Txt(c, panel, "Preparate", "¡Prepárate!", 72f, TextMain, style: FontStyles.Bold);
+            Place(ready.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -300f), new Vector2(1000f, 110f));
+            var hint = Txt(c, panel, "AyudaSaltar", "Saltar: Esc o toque", 32f, TextSoft, TextAlignmentOptions.Right);
+            Place(hint.rectTransform, new Vector2(1f, 0f), new Vector2(-Safe, 40f), new Vector2(600f, 60f), new Vector2(1f, 0f));
+
+            // El componente va en un objeto propio siempre activo (el panel se apaga).
+            var intro = new GameObject("BossIntro").AddComponent<BossIntro>();
+            Ref(intro, "panel", panel.gameObject);
+            Ref(intro, "barTop", top);
+            Ref(intro, "barBottom", bottom);
+            Ref(intro, "nameText", name);
+            Ref(intro, "readyText", ready);
+            Ref(intro, "cameraFollow", cam);
+            Ref(intro, "introSfx", Sfx("sfx_boss_charge_warn"));
+            panel.gameObject.SetActive(false);
+            return intro;
+        }
+
+        private static HUD WireLevel(Ctx c, GameController gc, GameObject player, EnemySpawner spawner, BossController boss)
         {
             var health = player.GetComponent<PlayerHealth>();
             var weapon = player.GetComponent<PlayerWeapon>();
@@ -662,7 +1117,7 @@ namespace Umbra.EditorTools
             Ref(gc, "player", health);
             Ref(gc, "playerWeapon", weapon);
             Ref(player.GetComponent<PlayerController>(), "cameraTransform", Object.FindAnyObjectByType<CameraFollow>().transform);
-            BuildHud(c, gc, health, weapon, boss);
+            return BuildHud(c, gc, health, weapon, boss);
         }
     }
 }
